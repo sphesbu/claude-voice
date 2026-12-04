@@ -60,11 +60,14 @@ function isVoiceCommand(entry) {
 }
 
 /**
- * Scan lines from the end. Returns {found} when a complete response is identified,
+ * Scan lines from the end. Returns {found} when the latest readable item is identified,
  * or {needMore:true} when the window may have cut the relevant turn off.
+ * A readable item is either a finished reply (kind "reply") or a question Claude is
+ * still waiting for you to answer in the AskUserQuestion box (kind "question").
  */
 function scanLines(lines, atFileStart) {
-  let pending = null; // newest end_turn reply whose prompt we haven't reached yet
+  let pending = null;          // newest readable item whose surroundings we're still checking
+  const answered = new Set();  // tool calls that already have a result (seen later in the file)
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
     if (!line || !(line.includes('"type":"assistant"') || line.includes('"type":"user"'))) continue;
@@ -72,13 +75,33 @@ function scanLines(lines, atFileStart) {
     try { e = JSON.parse(line); } catch { continue; } // e.g. a line still being written
     if (e.isSidechain) continue; // subagent work
 
+    if (e.type === 'user') {
+      for (const b of blocks((e.message || {}).content)) if (b.type === 'tool_result') answered.add(b.tool_use_id);
+    }
+
+    if (pending && pending.kind === 'question') {
+      // Pick up any text Claude wrote right before the question, then stop.
+      const b = blocks((e.message || {}).content);
+      if (e.type !== 'assistant' || b.some(x => x.type === 'tool_use')) return { found: pending };
+      const text = b.filter(x => x.type === 'text').map(x => x.text).join('');
+      if (text.trim()) pending.parts.unshift(text);
+      continue;
+    }
+
     if (e.type === 'assistant') {
       const m = e.message || {};
+      if (!pending) {
+        const q = blocks(m.content).find(b => b.type === 'tool_use' && b.name === 'AskUserQuestion' && !answered.has(b.id));
+        if (q) {
+          pending = { kind: 'question', id: q.id, questions: (q.input || {}).questions || [], parts: [], timestamp: e.timestamp, sessionId: e.sessionId };
+          continue;
+        }
+      }
       if (m.stop_reason !== 'end_turn') continue;
       const text = blocks(m.content).filter(b => b.type === 'text').map(b => b.text).join('');
       const id = m.id || e.uuid;
       if (!pending) {
-        if (text.trim()) pending = { id, parts: [text], timestamp: e.timestamp, sessionId: e.sessionId };
+        if (text.trim()) pending = { kind: 'reply', id, parts: [text], timestamp: e.timestamp, sessionId: e.sessionId };
       } else if (pending.id === id && text) {
         pending.parts.unshift(text);
       }
@@ -102,20 +125,50 @@ function readTail(file, bytes) {
   return { lines, atFileStart: start === 0 };
 }
 
-/** Latest complete response in one transcript, reading only as much of the file's end as needed. */
+/** Turn the AskUserQuestion box into something that reads well aloud. */
+function questionsToText(questions) {
+  const qs = Array.isArray(questions) ? questions : [];
+  const lines = [qs.length === 1 ? 'Claude is asking you a question.' : `Claude is asking you ${qs.length} questions.`];
+  qs.forEach((q, i) => {
+    const header = q.header ? String(q.header) : '';
+    if (qs.length > 1) lines.push(`Question ${i + 1}${header ? ', ' + header : ''}.`);
+    else if (header) lines.push(header + '.');
+    lines.push(String(q.question || ''));
+    if (q.multiSelect) lines.push('You can choose more than one.');
+    lines.push('The options are:');
+    (q.options || []).forEach((o, j) => {
+      const label = String(o.label || '').replace(/\s*\(recommended\)\s*$/i, ', recommended');
+      lines.push(`Option ${j + 1}: ${label}.${o.description ? ' ' + o.description : ''}`);
+    });
+    lines.push('Or choose Other to type your own answer.');
+  });
+  return lines.filter(Boolean).join('\n');
+}
+
+/** Latest readable item in one transcript, reading only as much of the file's end as needed. */
 function latestInTranscript(file) {
   for (let bytes = 2 * 1024 * 1024; ; bytes *= 4) {
     const { lines, atFileStart } = readTail(file, bytes);
     const r = scanLines(lines, atFileStart);
-    if (!r.needMore) return r.found;
+    if (!r.needMore) {
+      const f = r.found;
+      if (!f) return null;
+      const text = f.kind === 'question'
+        ? [...f.parts, questionsToText(f.questions)].filter(t => t.trim()).join('\n\n')
+        : f.parts.join('\n\n');
+      return { kind: f.kind, id: f.id, text, timestamp: f.timestamp, sessionId: f.sessionId, file };
+    }
   }
 }
 
-/** {id, text, timestamp, sessionId, file} for Claude's latest complete response, or null. */
+/**
+ * {kind, id, text, timestamp, sessionId, file} for what Claude last said: an unanswered
+ * question if Claude is waiting on one, otherwise its latest complete response. Null if none.
+ */
 function latestResponse(folders) {
   for (const file of transcriptsFor(folders).slice(0, 5)) {
     const found = latestInTranscript(file);
-    if (found) return { id: found.id, text: found.parts.join('\n\n'), timestamp: found.timestamp, sessionId: found.sessionId, file };
+    if (found) return found;
   }
   return null;
 }
@@ -187,4 +240,4 @@ function splitSentences(text, maxLen = 300) {
   return out;
 }
 
-module.exports = { latestResponse, cleanForSpeech, splitSentences, projectDirFor, PROJECTS_DIR };
+module.exports = { latestResponse, latestInTranscript, cleanForSpeech, splitSentences, projectDirFor, PROJECTS_DIR };

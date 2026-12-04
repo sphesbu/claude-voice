@@ -6,7 +6,8 @@ read aloud by the voices built into Windows.
 - **Local only.** Uses Windows' own speech engine (SAPI, through Windows PowerShell).
   No cloud service, no API key, no account, nothing sent anywhere.
 - **No dependencies.** No Node.js, Python or npm packages. Just PowerShell, which ships with Windows.
-- **Reads only the answer.** Claude's final message of a finished turn. Tool output, logs,
+- **Reads only the answer.** Claude's final message of a finished turn, or the question Claude is
+  waiting for you to answer (its question box, with every option). Tool output, logs,
   intermediate steps and code blocks are skipped; Markdown is turned into natural sentences.
 
 ## Requirements
@@ -44,6 +45,9 @@ Keep the cloned folder: `/voice` runs `voice.ps1` from it.
 
 If there's nothing new since the last response it read, it says so instead of repeating itself
 (use **Read it again** to replay).
+
+When Claude asks you something in its question box, **Read** reads the questions and all the options.
+You can't type `/voice` while that box is open, so use the panel or the status bar button.
 
 **Status bar** (bottom right): **Voice** reads the latest response; while reading, the same button
 pauses and resumes, and a stop button appears. The gear button opens the panel.

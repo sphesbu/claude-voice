@@ -2,7 +2,7 @@
   "name": "claude-voice",
   "displayName": "Claude Voice",
   "description": "Reads Claude Code's latest response aloud with the built-in Windows voices (SAPI). Runs locally: no cloud, no API keys.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "local",
   "private": true,
   "license": "MIT",

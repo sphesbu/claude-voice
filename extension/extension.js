@@ -221,7 +221,8 @@ async function readLatest({ force = false, interactive = true, cwd } = {}) {
   await ctx.globalState.update('lastReadId', latest.id);
   log.appendLine(`Reading response ${latest.id} from ${latest.file}`);
   const words = text.split(/\s+/).length;
-  return `Reading Claude's latest response aloud (${words} words).`;
+  const what = latest.kind === 'question' ? "Claude's question" : "Claude's latest response";
+  return `Reading ${what} aloud (${words} words).`;
 }
 
 function pause() {
