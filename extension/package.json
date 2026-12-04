@@ -1,0 +1,74 @@
+{
+  "name": "claude-voice",
+  "displayName": "Claude Voice",
+  "description": "Reads Claude Code's latest response aloud with the built-in Windows voices (SAPI). Runs locally: no cloud, no API keys.",
+  "version": "0.2.0",
+  "publisher": "local",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sphesbu/claude-voice.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "claudeVoice", "title": "Claude Voice", "icon": "voice.svg" }
+      ]
+    },
+    "views": {
+      "claudeVoice": [
+        { "type": "webview", "id": "claudeVoice.panel", "name": "Controls" }
+      ]
+    },
+    "commands": [
+      { "command": "claudeVoice.showPanel", "title": "Open Voice Panel", "category": "Claude Voice" },
+      { "command": "claudeVoice.read", "title": "Read Claude's Latest Response", "category": "Claude Voice", "icon": "$(unmute)" },
+      { "command": "claudeVoice.readAgain", "title": "Read Latest Response Again", "category": "Claude Voice" },
+      { "command": "claudeVoice.pause", "title": "Pause", "category": "Claude Voice" },
+      { "command": "claudeVoice.resume", "title": "Resume", "category": "Claude Voice" },
+      { "command": "claudeVoice.togglePause", "title": "Pause / Resume", "category": "Claude Voice" },
+      { "command": "claudeVoice.stop", "title": "Stop", "category": "Claude Voice" },
+      { "command": "claudeVoice.chooseVoice", "title": "Choose Voice...", "category": "Claude Voice" },
+      { "command": "claudeVoice.setSpeed", "title": "Set Speed...", "category": "Claude Voice" },
+      { "command": "claudeVoice.faster", "title": "Faster", "category": "Claude Voice" },
+      { "command": "claudeVoice.slower", "title": "Slower", "category": "Claude Voice" },
+      { "command": "claudeVoice.menu", "title": "Voice Controls...", "category": "Claude Voice" }
+    ],
+    "configuration": {
+      "title": "Claude Voice",
+      "properties": {
+        "claudeVoice.voice": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Windows voice to use, e.g. `Microsoft Zira Desktop`. Leave empty for the Windows default. Run **Claude Voice: Choose Voice...** to pick from the voices installed on this computer."
+        },
+        "claudeVoice.rate": {
+          "type": "integer",
+          "default": 0,
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Speaking speed from -10 (slowest, about 1/3 speed) to 10 (fastest, about 3x). 0 is normal."
+        },
+        "claudeVoice.announceCodeBlocks": {
+          "type": "boolean",
+          "default": true,
+          "description": "Say \"Code block skipped\" where Claude's response contains code or terminal output."
+        }
+      }
+    }
+  }
+}
